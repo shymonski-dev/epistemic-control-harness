@@ -1,5 +1,7 @@
 # Epistemic-control harness: optional Jev reviewer
 
+[![Offline validation](https://github.com/shymonski-dev/epistemic-control-harness/actions/workflows/offline-validation.yml/badge.svg)](https://github.com/shymonski-dev/epistemic-control-harness/actions/workflows/offline-validation.yml)
+
 Small, inspectable Python 3.10+ project; standard library only. No installation or training required. Run commands from this directory.
 
 The language layer must never silently upgrade the certainty of underlying evidence. The audit enforces assessed certainty ceilings; evidence assessments can still be wrong.
@@ -13,9 +15,11 @@ python3 validation/check_recorded_replay.py
 
 The tests and recorded replay checks are offline. The demo exercises the 20-question starter benchmark.
 
+The GitHub Actions workflow runs the unit tests, scripted demo, recorded replay and frozen-result verification on Python 3.10–3.14, without provider credentials or live inference. The 107 tests, 20 demo cases and all 48 recorded pipeline records were reproduced locally across those versions in December 2026. These are regression and reproducibility checks, not evidence of general factual accuracy.
+
 ## Live use
 
-Start LM Studio's OpenAI-compatible server at `http://localhost:1234/v1` with the configured Qwen model available. Save `OPENROUTER_API_KEY=your-key` in an ignored `.env`, or export it. On this Mac, the existing file can be reused with `--env-file ../epistemic-harness/.env`. Never put a key in model prompts or configuration JSON.
+Start LM Studio's OpenAI-compatible server at `http://localhost:1234/v1` with the configured Qwen model available. Save `OPENROUTER_API_KEY=your-key` in an ignored `.env`, or export it. Never put a key in model prompts or configuration JSON.
 
 This example reuses recorded candidates while obtaining fresh evidence maps, completion judgments and Jev reviews:
 
