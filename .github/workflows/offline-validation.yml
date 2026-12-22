@@ -1,0 +1,66 @@
+name: Offline validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    env:
+      PYTHONNOUSERSITE: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit and regression tests
+        run: python -m unittest discover -s tests -q
+      - name: Scripted offline demo
+        run: |
+          python -m epistemic_harness --config config.offline.json --demo --output runs/ci-demo.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          summary = json.loads(Path("runs/ci-demo.jsonl").read_text().splitlines()[-1])
+          assert summary["type"] == "summary"
+          metrics = summary["metrics"]
+          assert metrics["cases"] == metrics["successful_cases"] == 20
+          assert metrics["error_count"] == 0
+          assert metrics["overstatement_rate"] == 0
+          PY
+      - name: Recorded replay and frozen results
+        run: |
+          python validation/check_recorded_replay.py
+          python validation/summarize_validation.py
+          python - <<'PY'
+          import json
+          import math
+          from pathlib import Path
+          import subprocess
+
+          expected = json.loads(subprocess.check_output(["git", "show", "HEAD:validation/results.json"]))
+          actual = json.loads(Path("validation/results.json").read_text())
+          # Python 3.10–3.11 sum the recorded cost with a last-bit
+          # rounding difference. Allow only that field to differ numerically.
+          old_cost = expected["usage"]["recomputed_from_responses"].pop("reported_cost_usd")
+          new_cost = actual["usage"]["recomputed_from_responses"].pop("reported_cost_usd")
+          assert math.isclose(old_cost, new_cost, rel_tol=1e-12, abs_tol=0)
+          assert actual == expected, "Recorded validation summary differs"
+          PY
+          git diff --exit-code -- . ':!validation/results.json'
